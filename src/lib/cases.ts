@@ -1,4 +1,4 @@
-import type { Exposure, TraceEdge, TraceGraph, TraceNode } from './trace'
+import { exposureShare, exposureUsd, shortestExposurePath, traceUsd, type Exposure, type TraceEdge, type TraceGraph, type TraceNode } from './trace'
 
 export type CaseStatus = 'open' | 'review' | 'closed'
 
@@ -7,6 +7,10 @@ export interface CaseEvidence {
   exposure: Exposure
   nodes: Array<Pick<TraceNode, 'address' | 'hop' | 'kind' | 'sanctionsStatus'>>
   edges: Array<Pick<TraceEdge, 'from' | 'to' | 'amountUsd'>>
+  exposurePath?: string[]
+  exposureUsd?: number
+  traceUsd?: number
+  exposureShare?: number
 }
 
 export interface InvestigationCase {
@@ -33,6 +37,10 @@ export function evidenceFromGraph(graph: TraceGraph): CaseEvidence {
       sanctionsStatus,
     })),
     edges: graph.edges.map(({ from, to, amountUsd }) => ({ from, to, amountUsd })),
+    exposurePath: shortestExposurePath(graph).map((node) => node.address),
+    exposureUsd: exposureUsd(graph),
+    traceUsd: traceUsd(graph),
+    exposureShare: exposureShare(graph),
   }
 }
 

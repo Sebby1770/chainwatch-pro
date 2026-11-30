@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { SectionTitle } from '../components/SectionTitle'
 import { createCase, evidenceFromGraph } from '../lib/cases'
 import { chains } from '../lib/constants'
-import { compareTraces, traceAddress, type Exposure, type TraceComparison, type TraceGraph } from '../lib/trace'
+import { compareTraces, exposureShare, exposureUsd, shortestExposurePath, traceAddress, type Exposure, type TraceComparison, type TraceGraph } from '../lib/trace'
 import type { ChainId } from '../lib/types'
 import { formatCurrency } from '../lib/utils'
 
@@ -55,6 +55,9 @@ export function Investigate() {
   }
 
   const tone = graph?.exposure === 'direct' ? 'critical' : graph?.exposure === 'indirect' ? 'watch' : 'healthy'
+  const exposurePath = graph ? shortestExposurePath(graph) : []
+  const pathUsd = graph ? exposureUsd(graph) : 0
+  const pathShare = graph ? exposureShare(graph) : 0
   const columns = graph
     ? Array.from({ length: graph.depth + 1 }, (_, hop) => graph.nodes.filter((node) => node.hop === hop))
     : []
@@ -123,6 +126,28 @@ export function Investigate() {
             </div>
             <span className={clsx('status-pill', tone)}>{graph.nodes.length} nodes</span>
           </div>
+
+          {exposurePath.length > 0 ? (
+            <div className="shared-block">
+              <h3 className="trace-edges-title">
+                Shortest exposure path · {exposurePath.length - 1} {exposurePath.length === 2 ? 'hop' : 'hops'} · {formatCurrency(pathUsd)} · {(pathShare * 100).toFixed(2)}% of traced volume
+              </h3>
+              <ul className="trace-edges">
+                {exposurePath.map((node, index) => (
+                  <li key={node.address}>
+                    <code>{node.address}</code>
+                    <span aria-hidden="true">{index < exposurePath.length - 1 ? '→' : ''}</span>
+                    <strong>hop {node.hop}</strong>
+                    <strong>
+                      {node.kind} · {node.sanctionsStatus}
+                    </strong>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="empty-state">No mixer or sanctions hit on this trace.</p>
+          )}
 
           <div
             className="trace-hops"

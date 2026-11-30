@@ -5,8 +5,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { SectionTitle } from '../components/SectionTitle'
 import { caseToGraph, deleteCase, listCases, updateCase, type CaseStatus, type InvestigationCase } from '../lib/cases'
-import { compareTraces } from '../lib/trace'
-import { formatTimeAgo } from '../lib/utils'
+import { compareTraces, exposureShare, exposureUsd, shortestExposurePath } from '../lib/trace'
+import { formatCurrency, formatTimeAgo } from '../lib/utils'
 
 const statuses: CaseStatus[] = ['open', 'review', 'closed']
 
@@ -18,6 +18,12 @@ export function Cases() {
   const requestedId = searchParams.get('id')
   const selected = cases.find((item) => item.id === requestedId) ?? cases[0] ?? null
   const notes = selected && draft?.id === selected.id ? draft.notes : (selected?.notes ?? '')
+  const evidenceGraph = selected?.evidence ? caseToGraph(selected) : null
+  const exposurePath =
+    selected?.evidence?.exposurePath ??
+    (evidenceGraph ? shortestExposurePath(evidenceGraph).map((node) => node.address) : [])
+  const pathUsd = selected?.evidence?.exposureUsd ?? (evidenceGraph ? exposureUsd(evidenceGraph) : 0)
+  const pathShare = selected?.evidence?.exposureShare ?? (evidenceGraph ? exposureShare(evidenceGraph) : 0)
   const selectedGraph = selected ? caseToGraph(selected) : null
   const compareTarget = cases.find((item) => item.id === compareId) ?? null
   const compareGraph = compareTarget ? caseToGraph(compareTarget) : null
@@ -125,6 +131,28 @@ export function Cases() {
                     <h3 className="trace-edges-title">
                       Saved trace · {selected.evidence.nodes.length} nodes · depth {selected.evidence.depth}
                     </h3>
+                    <h3 className="trace-edges-title">
+                      Exposure path · {formatCurrency(pathUsd)} · {(pathShare * 100).toFixed(2)}% of traced volume
+                    </h3>
+                    {exposurePath.length > 0 ? (
+                      <ul className="trace-edges">
+                        {exposurePath.map((address, index) => {
+                          const node = selected.evidence?.nodes.find(
+                            (item) => item.address.toLowerCase() === address.toLowerCase(),
+                          )
+                          return (
+                            <li key={address}>
+                              <code>{address}</code>
+                              <span aria-hidden="true">{index < exposurePath.length - 1 ? '→' : ''}</span>
+                              <strong>{node ? `hop ${node.hop}` : 'path'}</strong>
+                              <strong>{node ? `${node.kind} · ${node.sanctionsStatus}` : ''}</strong>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    ) : (
+                      <p className="empty-state">No mixer or sanctions hit in the saved trace.</p>
+                    )}
                     <ul className="trace-edges">
                       {selected.evidence.nodes.map((node) => (
                         <li key={node.address}>

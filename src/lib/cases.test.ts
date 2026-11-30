@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createCase, deleteCase, evidenceFromGraph, listCases, updateCase } from './cases'
-import { traceAddress } from './trace'
+import { exposureShare, exposureUsd, shortestExposurePath, traceAddress, traceUsd } from './trace'
 
 describe('investigation cases', () => {
   beforeEach(() => {
@@ -55,6 +55,10 @@ describe('investigation cases', () => {
     expect(listCases()[0]?.evidence?.nodes).toEqual(created.evidence?.nodes)
     expect(created.evidence?.nodes).toHaveLength(graph.nodes.length)
     expect(created.evidence?.edges[0]).toMatchObject({ from: '0xabc', amountUsd: graph.edges[0]?.amountUsd })
+    expect(created.evidence?.exposurePath).toEqual(shortestExposurePath(graph).map((node) => node.address))
+    expect(created.evidence?.exposureUsd).toBe(exposureUsd(graph))
+    expect(created.evidence?.traceUsd).toBe(traceUsd(graph))
+    expect(created.evidence?.exposureShare).toBe(exposureShare(graph))
   })
 
   it('returns an empty list when stored JSON is corrupt', () => {

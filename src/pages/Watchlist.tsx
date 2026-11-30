@@ -8,10 +8,11 @@ import { SectionTitle } from '../components/SectionTitle'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { chains } from '../lib/constants'
 import { screenAddress } from '../lib/sanctions'
+import { sweepWatchlist, type ExposureSweepRow } from '../lib/trace'
 import { DEFAULT_WATCHLIST, normalizeWatchlistEntry } from '../lib/watchlist'
 import { parseWatchlistCsv, serializeWatchlistCsv } from '../lib/watchlistCsv'
 import type { WatchlistEntry } from '../lib/types'
-import { computeRiskScore, scoreLabel } from '../lib/utils'
+import { computeRiskScore, formatCurrency, scoreLabel } from '../lib/utils'
 
 function parseTags(value: string) {
   return value
@@ -29,6 +30,7 @@ export function Watchlist() {
   const [newTags, setNewTags] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editTags, setEditTags] = useState('')
+  const [sweep, setSweep] = useState<ExposureSweepRow[] | null>(null)
   const importInput = useRef<HTMLInputElement>(null)
 
   const normalizedWatchlist = watchlist.map(normalizeWatchlistEntry)
@@ -103,6 +105,15 @@ export function Watchlist() {
     reader.readAsText(file)
   }
 
+  const runSweep = () => {
+    if (!normalizedWatchlist.length) {
+      toast.error('Add a wallet before sweeping exposure')
+      return
+    }
+    setSweep(sweepWatchlist(normalizedWatchlist))
+    toast.success('Exposure sweep finished')
+  }
+
   const quickScan = (address: string) => {
     navigate(`/dashboard?wallet=${encodeURIComponent(address)}`)
     toast.info('Opening dashboard scan')
@@ -117,6 +128,10 @@ export function Watchlist() {
           title="Tracked wallets"
           action={
             <span className="watchlist-toolbar">
+              <button type="button" className="secondary-button small-btn" onClick={runSweep}>
+                <GitBranch size={14} aria-hidden="true" />
+                Sweep exposure
+              </button>
               <button type="button" className="secondary-button small-btn" onClick={exportCsv}>
                 <Download size={14} aria-hidden="true" />
                 Export CSV
@@ -165,6 +180,33 @@ export function Watchlist() {
           </button>
         </div>
       </section>
+
+      {sweep ? (
+        <section className="panel">
+          <SectionTitle icon={GitBranch} eyebrow="Sweep" title="Exposure ranking" />
+          <ul className="trace-edges">
+            {sweep.map((row) => (
+              <li key={row.address}>
+                <Link to={`/investigate?address=${encodeURIComponent(row.address)}`}>{row.label}</Link>
+                <span
+                  className={clsx(
+                    'status-pill',
+                    row.exposure === 'direct' ? 'critical' : row.exposure === 'indirect' ? 'watch' : 'healthy',
+                  )}
+                >
+                  {row.exposure}
+                </span>
+                <code>{row.address}</code>
+                <strong>
+                  {row.exposure === 'none'
+                    ? 'no hit'
+                    : `${row.hops} ${row.hops === 1 ? 'hop' : 'hops'} · ${formatCurrency(row.exposureUsd)} · ${(row.exposureShare * 100).toFixed(2)}%`}
+                </strong>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="watchlist-grid">
         {normalizedWatchlist.map((entry, index) => {

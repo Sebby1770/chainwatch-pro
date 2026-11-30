@@ -8,7 +8,7 @@ const endpoints = [
   { method: 'GET', path: '/v1/vaults', body: '—', response: 'vaults[] with apy, tvl, risk_score, auditors' },
   { method: 'GET', path: '/v1/usage', body: '—', response: 'api_calls, wallet_scans, alerts_sent, quota' },
   { method: 'GET', path: '/v1/alerts', body: '—', response: 'alerts[] with severity, chain, message' },
-  { method: 'POST', path: '/v1/trace', body: '{ address, depth }', response: 'root, exposure, nodes[], edges[] (snake_case)' },
+  { method: 'POST', path: '/v1/trace', body: '{ address, depth }', response: 'root, exposure, exposure_path, exposure_usd, trace_usd, exposure_share, nodes[], edges[]' },
   { method: 'GET', path: '/health', body: '—', response: '{ status: "ok" }' },
 ]
 
@@ -52,7 +52,12 @@ console.log(scan.risk_score, scan.health_score)`}</pre>
             <code>POST /v1/trace</code> accepts <code>{'{ address, depth }'}</code> and returns a deterministic
             counterparty graph. Depth is clamped to 1–3. The API uses snake_case (<code>sanctions_status</code>,{' '}
             <code>amount_usd</code>) to match the rest of the stub. Exposure is <code>direct</code>,{' '}
-            <code>indirect</code>, or <code>none</code>. Open a case from <Link to="/investigate">Investigate</Link>;
+            <code>indirect</code>, or <code>none</code>. <code>exposure_path</code> is the shortest
+            address list from the root to a sanctions hit, or to a later mixer. <code>exposure_usd</code>{' '}
+            is the sum of transfers along that path. <code>trace_usd</code> sums every edge, and{' '}
+            <code>exposure_share</code> is that path total divided by traced volume, rounded to 4 decimals.
+            Open a case from{' '}
+            <Link to="/investigate">Investigate</Link>;
             case files stay in this browser under <code>chainwatch.cases.v1</code>, including the saved
             graph, and are listed on <Link to="/cases">Cases</Link>.{' '}
             <code>POST /v1/trace/compare</code> takes <code>{'{ left, right, depth }'}</code> and returns

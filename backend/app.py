@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("chainwatch")
 
-app = FastAPI(title="ChainWatch Pro API", version="6.1.0")
+app = FastAPI(title="ChainWatch Pro API", version="6.4.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -238,7 +238,7 @@ class ContractScanResponse(BaseModel):
 def health() -> dict[str, str]:
     return {
         "status": "ok",
-        "version": "6.0.0",
+        "version": "6.4.0",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -399,13 +399,93 @@ def trace_address(root: str, depth: int = 2) -> dict[str, Any]:
     else:
         exposure = "none"
 
-    return {
+    graph = {
         "root": normalized,
         "depth": clamped,
         "exposure": exposure,
         "nodes": nodes,
         "edges": edges,
     }
+    graph["exposure_path"] = shortest_exposure_path(graph)
+    graph["exposure_usd"] = exposure_usd(graph)
+    graph["trace_usd"] = trace_usd(graph)
+    graph["exposure_share"] = exposure_share(graph)
+    return graph
+
+
+def shortest_exposure_path(graph: dict[str, Any]) -> list[str]:
+    """Addresses from the root to the nearest sanctions hit, or a later mixer."""
+
+    nodes = graph.get("nodes") or []
+    if not nodes:
+        return []
+    by_address = {node["address"].lower(): node for node in nodes}
+    root = by_address.get(str(graph.get("root", "")).lower(), nodes[0])
+
+    def is_stop(node: dict[str, Any], is_root: bool) -> bool:
+        if is_root:
+            return node["sanctions_status"] == "hit"
+        return node["kind"] == "mixer" or node["sanctions_status"] == "hit"
+
+    if is_stop(root, True):
+        return [root["address"]]
+
+    children: dict[str, list[str]] = {}
+    for edge in graph.get("edges") or []:
+        children.setdefault(str(edge["from"]).lower(), []).append(str(edge["to"]))
+
+    queue: deque[list[dict[str, Any]]] = deque([[root]])
+    seen = {root["address"].lower()}
+    while queue:
+        path = queue.popleft()
+        tail = path[-1]
+        for next_address in children.get(tail["address"].lower(), []):
+            key = next_address.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            node = by_address.get(key)
+            if node is None:
+                continue
+            next_path = [*path, node]
+            if is_stop(node, False):
+                return [item["address"] for item in next_path]
+            queue.append(next_path)
+    return []
+
+
+def exposure_usd(graph: dict[str, Any]) -> int:
+    """Sum edge amounts along the exposure path. A root-only hit is 0."""
+
+    path = list(graph.get("exposure_path") or shortest_exposure_path(graph))
+    if len(path) < 2:
+        return 0
+    amounts = {
+        (str(edge["from"]).lower(), str(edge["to"]).lower()): int(edge.get("amount_usd") or 0)
+        for edge in graph.get("edges") or []
+    }
+    total = 0
+    for left, right in zip(path, path[1:]):
+        total += amounts.get((str(left).lower(), str(right).lower()), 0)
+    return total
+
+
+def trace_usd(graph: dict[str, Any]) -> int:
+    """Sum of every edge amount in the trace."""
+
+    return sum(int(edge.get("amount_usd") or 0) for edge in graph.get("edges") or [])
+
+
+def exposure_share(graph: dict[str, Any]) -> float:
+    """Exposure dollars over traced volume, 4 decimals. Zero when the path is root-only."""
+
+    traced = trace_usd(graph)
+    exposure = exposure_usd(graph)
+    if traced <= 0 or exposure <= 0:
+        return 0.0
+    # Half away from zero. Matches Math.floor((n * 10000 + traced // 2) / traced) in JS.
+    scaled = (exposure * 10000 + traced // 2) // traced
+    return scaled / 10000
 
 
 @app.post("/v1/scan/batch")

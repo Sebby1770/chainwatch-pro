@@ -35,6 +35,117 @@ export interface TraceComparison {
   onlyRight: number
 }
 
+function isExposureStop(node: TraceNode, isRoot: boolean) {
+  if (isRoot) return node.sanctionsStatus === 'hit'
+  return node.kind === 'mixer' || node.sanctionsStatus === 'hit'
+}
+
+/** Shortest path from the root to a sanctions hit, or to a later mixer. Empty when nothing qualifies. */
+export function shortestExposurePath(graph: TraceGraph): TraceNode[] {
+  if (graph.nodes.length === 0) return []
+  const byAddress = new Map(graph.nodes.map((node) => [node.address.toLowerCase(), node]))
+  const root = byAddress.get(graph.root.toLowerCase()) ?? graph.nodes[0]
+  if (!root) return []
+  if (isExposureStop(root, true)) return [root]
+
+  const children = new Map<string, string[]>()
+  for (const edge of graph.edges) {
+    const key = edge.from.toLowerCase()
+    const list = children.get(key) ?? []
+    list.push(edge.to)
+    children.set(key, list)
+  }
+
+  const queue: TraceNode[][] = [[root]]
+  const seen = new Set<string>([root.address.toLowerCase()])
+  while (queue.length > 0) {
+    const path = queue.shift()
+    if (!path) break
+    const tail = path[path.length - 1]
+    if (!tail) break
+    for (const nextAddress of children.get(tail.address.toLowerCase()) ?? []) {
+      const key = nextAddress.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      const node = byAddress.get(key)
+      if (!node) continue
+      const nextPath = [...path, node]
+      if (isExposureStop(node, false)) return nextPath
+      queue.push(nextPath)
+    }
+  }
+  return []
+}
+
+/** Sum of transfer amounts along the shortest exposure path. A root-only hit is 0. */
+export function exposureUsd(graph: TraceGraph): number {
+  const path = shortestExposurePath(graph)
+  if (path.length < 2) return 0
+  let total = 0
+  for (let index = 0; index < path.length - 1; index += 1) {
+    const from = path[index]?.address.toLowerCase()
+    const to = path[index + 1]?.address.toLowerCase()
+    const edge = graph.edges.find((item) => item.from.toLowerCase() === from && item.to.toLowerCase() === to)
+    if (edge) total += edge.amountUsd
+  }
+  return total
+}
+
+/** Sum of every edge in the trace, not only the exposure path. */
+export function traceUsd(graph: TraceGraph): number {
+  return graph.edges.reduce((total, edge) => total + edge.amountUsd, 0)
+}
+
+/**
+ * Exposure dollars divided by traced volume, rounded to 4 decimals.
+ * Half away from zero, so the value matches the Python stub.
+ * A root-only hit, an empty path, or a zero-volume trace is 0.
+ */
+export function exposureShare(graph: TraceGraph): number {
+  const traced = traceUsd(graph)
+  const exposure = exposureUsd(graph)
+  if (traced <= 0 || exposure <= 0) return 0
+  const scaled = Math.floor((exposure * 10000 + Math.floor(traced / 2)) / traced)
+  return scaled / 10000
+}
+
+export interface ExposureSweepRow {
+  address: string
+  label: string
+  exposure: Exposure
+  hops: number
+  exposureUsd: number
+  exposureShare: number
+  path: string[]
+}
+
+const exposureRank: Record<Exposure, number> = { direct: 0, indirect: 1, none: 2 }
+
+/** Trace every wallet at depth 2. Direct exposure ranks first, then fewer hops, then larger path dollars. */
+export function sweepWatchlist(entries: Array<{ address: string; label?: string }>): ExposureSweepRow[] {
+  return entries
+    .map((entry) => {
+      const graph = traceAddress(entry.address, 2)
+      const path = shortestExposurePath(graph)
+      return {
+        address: entry.address,
+        label: entry.label?.trim() || entry.address,
+        exposure: graph.exposure,
+        hops: path.length > 0 ? path.length - 1 : 0,
+        exposureUsd: exposureUsd(graph),
+        exposureShare: exposureShare(graph),
+        path: path.map((node) => node.address),
+      }
+    })
+    .sort((left, right) => {
+      const byExposure = exposureRank[left.exposure] - exposureRank[right.exposure]
+      if (byExposure !== 0) return byExposure
+      if (left.exposure !== 'none' && left.hops !== right.hops) return left.hops - right.hops
+      if (left.exposure !== 'none' && left.exposureUsd !== right.exposureUsd) return right.exposureUsd - left.exposureUsd
+      return left.address.toLowerCase().localeCompare(right.address.toLowerCase())
+    })
+}
+
 export function compareTraces(left: TraceGraph, right: TraceGraph): TraceComparison {
   const rightKeys = new Set(right.nodes.map((node) => node.address.toLowerCase()))
   const shared = left.nodes.filter((node) => rightKeys.has(node.address.toLowerCase()))

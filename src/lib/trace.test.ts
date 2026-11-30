@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { childAddress, compareTraces, traceAddress } from './trace'
+import { childAddress, compareTraces, exposureShare, exposureUsd, shortestExposurePath, sweepWatchlist, traceAddress, traceUsd, type TraceGraph, type TraceNode } from './trace'
 import { hashText } from './utils'
 
 const LOCKED_CHILD = '0x000a4b4e0004035e000a5d1900064e8b0009c299'
+const LOCKED_EXPOSURE_PATH = [
+  '0xabc',
+  LOCKED_CHILD,
+  '0x00013ec1000a927e000d30a00008057100054d44',
+]
+const LOCKED_EXPOSURE_USD = 7605
+const LOCKED_EXPOSURE_SHARE = 2377 / 10000
 
 describe('traceAddress', () => {
   it('is stable for 0xabc at depth 2', () => {
@@ -59,5 +66,83 @@ describe('traceAddress', () => {
     expect(disjoint.shared).toEqual([])
     expect(disjoint.onlyLeft).toBe(shallow.nodes.length)
     expect(disjoint.onlyRight).toBe(other.nodes.length)
+  })
+})
+
+function node(address: string, hop: number, kind: TraceNode['kind'], sanctionsStatus: TraceNode['sanctionsStatus']): TraceNode {
+  return { address, hop, kind, label: kind, sanctionsStatus }
+}
+
+function graph(nodes: TraceNode[], edges: TraceGraph['edges'], exposure: TraceGraph['exposure'] = 'none'): TraceGraph {
+  return { root: nodes[0]?.address ?? '', depth: 2, exposure, nodes, edges }
+}
+
+describe('shortestExposurePath', () => {
+  it('returns empty when nothing is a mixer or a sanctions hit', () => {
+    const clean = graph(
+      [node('0xroot', 0, 'wallet', 'clear'), node('0xchild', 1, 'exchange', 'watch')],
+      [{ from: '0xroot', to: '0xchild', amountUsd: 1, asset: 'USDC' }],
+    )
+    expect(shortestExposurePath(clean)).toEqual([])
+    expect(exposureUsd(clean)).toBe(0)
+    expect(exposureShare(clean)).toBe(0)
+  })
+
+  it('stops on a sanctioned root and prefers the nearer mixer', () => {
+    const direct = graph([node('0xroot', 0, 'mixer', 'hit')], [], 'direct')
+    expect(shortestExposurePath(direct).map((item) => item.address)).toEqual(['0xroot'])
+    expect(exposureUsd(direct)).toBe(0)
+    expect(exposureShare(direct)).toBe(0)
+
+    const nearer = graph(
+      [
+        node('0xroot', 0, 'wallet', 'clear'),
+        node('0xmix', 1, 'mixer', 'clear'),
+        node('0xfar', 2, 'wallet', 'hit'),
+      ],
+      [
+        { from: '0xroot', to: '0xmix', amountUsd: 1, asset: 'USDC' },
+        { from: '0xmix', to: '0xfar', amountUsd: 2, asset: 'USDC' },
+      ],
+      'indirect',
+    )
+    expect(shortestExposurePath(nearer).map((item) => item.address)).toEqual(['0xroot', '0xmix'])
+    expect(exposureUsd(nearer)).toBe(1)
+    expect(traceUsd(nearer)).toBe(3)
+    expect(exposureShare(nearer)).toBe(3333 / 10000)
+  })
+
+  it('locks the path for 0xabc at depth 2', () => {
+    const traced = traceAddress('0xabc', 2)
+    const path = shortestExposurePath(traced)
+    expect(path.map((item) => item.address)).toEqual(LOCKED_EXPOSURE_PATH)
+    expect(path[0]?.address).toBe('0xabc')
+    expect(path.length).toBeGreaterThan(1)
+    const terminal = path[path.length - 1]
+    expect(terminal?.kind === 'mixer' || terminal?.sanctionsStatus === 'hit').toBe(true)
+    for (const earlier of path.slice(1, -1)) {
+      expect(earlier.kind === 'mixer' || earlier.sanctionsStatus === 'hit').toBe(false)
+    }
+    expect(traced.exposure).toBe('indirect')
+    expect(exposureUsd(traced)).toBe(LOCKED_EXPOSURE_USD)
+    expect(traceUsd(traced)).toBeGreaterThan(LOCKED_EXPOSURE_USD)
+    expect(exposureShare(traced)).toBe(LOCKED_EXPOSURE_SHARE)
+  })
+
+  it('ranks a watchlist sweep by exposure and keeps the same path', () => {
+    const rows = sweepWatchlist([
+      { address: '0xabc', label: 'abc' },
+      { address: '0xdef', label: 'def' },
+    ])
+    expect(rows.map((row) => row.address).sort()).toEqual(['0xabc', '0xdef'])
+    const rank = { direct: 0, indirect: 1, none: 2 } as const
+    expect(rank[rows[0].exposure]).toBeLessThanOrEqual(rank[rows[1].exposure])
+    const abc = rows.find((row) => row.address === '0xabc')
+    expect(abc?.path).toEqual(shortestExposurePath(traceAddress('0xabc', 2)).map((item) => item.address))
+    expect(abc?.hops).toBe((abc?.path.length ?? 0) > 0 ? (abc?.path.length ?? 1) - 1 : 0)
+    expect(sweepWatchlist(rows)).toEqual(sweepWatchlist([
+      { address: '0xdef', label: 'def' },
+      { address: '0xabc', label: 'abc' },
+    ]))
   })
 })

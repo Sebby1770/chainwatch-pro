@@ -1,5 +1,42 @@
 # Changelog
 
+## [6.4.0] - 2026-11-30
+
+### Added
+
+- `trace_usd` sums every transfer in the trace
+- `exposure_share` is the exposure-path dollars divided by that volume, rounded to 4 decimals, and is stored on the case
+- Investigate and the watchlist sweep show that share as a percent of traced volume
+- `POST /v1/trace` includes `trace_usd` and `exposure_share`
+
+### Changed
+
+- Bumped API and package version to 6.4.0
+
+## [6.3.0] - 2026-11-30
+
+### Added
+
+- `exposure_usd` sums the transfers on the shortest exposure path and is stored on the case
+- Watchlist sweep ranks equal-length paths by that dollar total
+- `POST /v1/trace` includes `exposure_usd`
+
+### Changed
+
+- Bumped API and package version to 6.3.0
+
+## [6.2.0] - 2026-11-30
+
+### Added
+
+- Shortest exposure path from the root to a sanctions hit or a later mixer, shown on Investigate and stored on the case
+- Watchlist exposure sweep that traces every wallet at depth 2 and ranks the results
+- `POST /v1/trace` includes `exposure_path`
+
+### Changed
+
+- Bumped API and package version to 6.2.0
+
 ## [6.1.0] - 2026-11-30
 
 ### Added

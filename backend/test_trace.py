@@ -13,12 +13,23 @@ from app import (
     TraceRequest,
     child_address,
     hash_text,
+    exposure_share,
+    exposure_usd,
+    shortest_exposure_path,
+    trace_usd,
     trace_address,
     trace_compare,
     trace_wallet,
 )
 
 LOCKED_CHILD = "0x000a4b4e0004035e000a5d1900064e8b0009c299"
+LOCKED_EXPOSURE_PATH = [
+    "0xabc",
+    LOCKED_CHILD,
+    "0x00013ec1000a927e000d30a00008057100054d44",
+]
+LOCKED_EXPOSURE_USD = 7605
+LOCKED_EXPOSURE_SHARE = 2377 / 10000
 
 
 def test_hash_text_matches_javascript():
@@ -68,6 +79,66 @@ def test_compare_shares_the_shallower_graph():
     assert body["only_right"] == 0
     assert set(body["shared"]) == {node["address"] for node in body["left"]["nodes"]}
     assert all(address in body["shared"] for address in (node["address"] for node in shallow["nodes"]))
+
+
+def test_shortest_path_stops_at_root_hit_and_skips_clean_graphs():
+    clean = {
+        "root": "0xroot",
+        "nodes": [
+            {"address": "0xroot", "hop": 0, "kind": "wallet", "sanctions_status": "clear"},
+            {"address": "0xchild", "hop": 1, "kind": "exchange", "sanctions_status": "watch"},
+        ],
+        "edges": [{"from": "0xroot", "to": "0xchild"}],
+    }
+    assert shortest_exposure_path(clean) == []
+    direct = {
+        "root": "0xroot",
+        "nodes": [{"address": "0xroot", "hop": 0, "kind": "mixer", "sanctions_status": "hit"}],
+        "edges": [],
+    }
+    assert shortest_exposure_path(direct) == ["0xroot"]
+    assert exposure_usd(direct) == 0
+    assert exposure_usd(clean) == 0
+    assert exposure_share(direct) == 0
+    assert exposure_share(clean) == 0
+    nearer = {
+        "root": "0xroot",
+        "nodes": [
+            {"address": "0xroot", "hop": 0, "kind": "wallet", "sanctions_status": "clear"},
+            {"address": "0xmix", "hop": 1, "kind": "mixer", "sanctions_status": "clear"},
+            {"address": "0xfar", "hop": 2, "kind": "wallet", "sanctions_status": "hit"},
+        ],
+        "edges": [
+            {"from": "0xroot", "to": "0xmix", "amount_usd": 10},
+            {"from": "0xmix", "to": "0xfar", "amount_usd": 50},
+        ],
+    }
+    assert shortest_exposure_path(nearer) == ["0xroot", "0xmix"]
+    assert exposure_usd(nearer) == 10
+    assert trace_usd(nearer) == 60
+    assert exposure_share(nearer) == 1667 / 10000
+
+
+def test_exposure_path_for_0xabc_matches_the_graph():
+    graph = trace_address("0xabc", 2)
+    path = graph["exposure_path"]
+    assert path == LOCKED_EXPOSURE_PATH
+    assert path[0] == "0xabc"
+    assert len(path) > 1
+    by_address = {node["address"]: node for node in graph["nodes"]}
+    terminal = by_address[path[-1]]
+    assert terminal["kind"] == "mixer" or terminal["sanctions_status"] == "hit"
+    for address in path[1:-1]:
+        node = by_address[address]
+        assert node["kind"] != "mixer"
+        assert node["sanctions_status"] != "hit"
+    assert path == shortest_exposure_path(graph)
+    assert graph["exposure_usd"] == exposure_usd(graph)
+    assert graph["exposure_usd"] == LOCKED_EXPOSURE_USD
+    assert graph["trace_usd"] == trace_usd(graph)
+    assert graph["trace_usd"] > LOCKED_EXPOSURE_USD
+    assert graph["exposure_share"] == exposure_share(graph)
+    assert graph["exposure_share"] == LOCKED_EXPOSURE_SHARE
 
 
 def test_compare_route_rejects_blank_side():
