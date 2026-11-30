@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("chainwatch")
 
-app = FastAPI(title="ChainWatch Pro API", version="6.5.0")
+app = FastAPI(title="ChainWatch Pro API", version="6.6.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -238,7 +238,7 @@ class ContractScanResponse(BaseModel):
 def health() -> dict[str, str]:
     return {
         "status": "ok",
-        "version": "6.5.0",
+        "version": "6.6.0",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -415,6 +415,11 @@ def trace_address(root: str, depth: int = 2) -> dict[str, Any]:
     graph["max_edge_share"] = peak["share"]
     graph["max_edge_from"] = peak["from"]
     graph["max_edge_to"] = peak["to"]
+    terminal = terminal_edge(graph)
+    graph["terminal_usd"] = terminal["amount_usd"]
+    graph["terminal_share"] = terminal["share"]
+    graph["terminal_from"] = terminal["from"]
+    graph["terminal_to"] = terminal["to"]
     return graph
 
 
@@ -513,6 +518,32 @@ def max_edge(graph: dict[str, Any]) -> dict[str, Any]:
         return {"amount_usd": 0, "share": 0.0, "from": "", "to": ""}
     best["share"] = _share(int(best["amount_usd"]), traced)
     return best
+
+
+def terminal_edge(graph: dict[str, Any]) -> dict[str, Any]:
+    """Last edge of the shortest exposure path. Share is of path dollars.
+
+    A direct hit or an empty path is zero. A missing edge amount is 0.
+    Lookup is case-insensitive; the returned addresses keep the edge's case.
+    """
+
+    path = list(graph.get("exposure_path") or shortest_exposure_path(graph))
+    if len(path) < 2:
+        return {"amount_usd": 0, "share": 0.0, "from": "", "to": ""}
+    left = str(path[-2])
+    right = str(path[-1])
+    matched: dict[str, Any] | None = None
+    for edge in graph.get("edges") or []:
+        if str(edge.get("from") or "").lower() == left.lower() and str(edge.get("to") or "").lower() == right.lower():
+            matched = edge
+            break
+    amount = int(matched.get("amount_usd") or 0) if matched else 0
+    return {
+        "amount_usd": amount,
+        "share": _share(amount, exposure_usd(graph)),
+        "from": str(matched.get("from") or "") if matched else left,
+        "to": str(matched.get("to") or "") if matched else right,
+    }
 
 
 @app.post("/v1/scan/batch")

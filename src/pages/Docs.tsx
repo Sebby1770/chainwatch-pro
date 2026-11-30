@@ -8,7 +8,7 @@ const endpoints = [
   { method: 'GET', path: '/v1/vaults', body: '—', response: 'vaults[] with apy, tvl, risk_score, auditors' },
   { method: 'GET', path: '/v1/usage', body: '—', response: 'api_calls, wallet_scans, alerts_sent, quota' },
   { method: 'GET', path: '/v1/alerts', body: '—', response: 'alerts[] with severity, chain, message' },
-  { method: 'POST', path: '/v1/trace', body: '{ address, depth }', response: 'root, exposure, exposure_path, exposure_usd, trace_usd, exposure_share, max_edge_usd, nodes[], edges[]' },
+  { method: 'POST', path: '/v1/trace', body: '{ address, depth }', response: 'root, exposure, exposure_path, exposure_usd, trace_usd, exposure_share, max_edge_usd, terminal_usd, nodes[], edges[]' },
   { method: 'GET', path: '/health', body: '—', response: '{ status: "ok" }' },
 ]
 
@@ -57,7 +57,9 @@ console.log(scan.risk_score, scan.health_score)`}</pre>
             is the sum of transfers along that path. <code>trace_usd</code> sums every edge, and{' '}
             <code>exposure_share</code> is that path total divided by traced volume, rounded to 4 decimals.{' '}
             <code>max_edge_usd</code> is the largest single transfer, with <code>max_edge_share</code>,{' '}
-            <code>max_edge_from</code>, and <code>max_edge_to</code>. Open a case from{' '}
+            <code>max_edge_from</code>, and <code>max_edge_to</code>. <code>terminal_usd</code> is the last
+            transfer on the exposure path, with <code>terminal_share</code> of that path,{' '}
+            <code>terminal_from</code>, and <code>terminal_to</code>. Open a case from{' '}
             <Link to="/investigate">Investigate</Link>;
             case files stay in this browser under <code>chainwatch.cases.v1</code>, including the saved
             graph, and are listed on <Link to="/cases">Cases</Link>.{' '}

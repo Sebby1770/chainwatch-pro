@@ -17,6 +17,7 @@ from app import (
     exposure_usd,
     max_edge,
     shortest_exposure_path,
+    terminal_edge,
     trace_usd,
     trace_address,
     trace_compare,
@@ -35,6 +36,10 @@ LOCKED_MAX_EDGE_USD = 8898
 LOCKED_MAX_EDGE_SHARE = 2781 / 10000
 LOCKED_MAX_EDGE_FROM = "0x000a4b70000407c1000aeddd0009b58d000f3a07"
 LOCKED_MAX_EDGE_TO = "0x0002b8ec000d8b40000471cd0009573700031101"
+LOCKED_TERMINAL_USD = 2546
+LOCKED_TERMINAL_SHARE = 3348 / 10000
+LOCKED_TERMINAL_FROM = LOCKED_CHILD
+LOCKED_TERMINAL_TO = "0x00013ec1000a927e000d30a00008057100054d44"
 
 
 def test_hash_text_matches_javascript():
@@ -107,6 +112,8 @@ def test_shortest_path_stops_at_root_hit_and_skips_clean_graphs():
     assert exposure_share(direct) == 0
     assert exposure_share(clean) == 0
     assert max_edge(direct) == {"amount_usd": 0, "share": 0.0, "from": "", "to": ""}
+    assert terminal_edge(direct) == {"amount_usd": 0, "share": 0.0, "from": "", "to": ""}
+    assert terminal_edge(clean) == {"amount_usd": 0, "share": 0.0, "from": "", "to": ""}
     nearer = {
         "root": "0xroot",
         "nodes": [
@@ -127,6 +134,27 @@ def test_shortest_path_stops_at_root_hit_and_skips_clean_graphs():
     assert max_edge(nearer)["share"] == 8333 / 10000
     assert max_edge(nearer)["from"] == "0xmix"
     assert max_edge(nearer)["to"] == "0xfar"
+    assert terminal_edge(nearer) == {"amount_usd": 10, "share": 1.0, "from": "0xroot", "to": "0xmix"}
+    cased = {
+        "root": "0xroot",
+        "nodes": [
+            {"address": "0xroot", "kind": "wallet", "sanctions_status": "clear"},
+            {"address": "0xmix", "kind": "mixer", "sanctions_status": "clear"},
+        ],
+        "edges": [{"from": "0xRoot", "to": "0xMix", "amount_usd": 4}],
+    }
+    assert terminal_edge(cased) == {"amount_usd": 4, "share": 1.0, "from": "0xRoot", "to": "0xMix"}
+    missing = {
+        "root": "0xroot",
+        "nodes": [
+            {"address": "0xroot", "kind": "wallet", "sanctions_status": "clear"},
+            {"address": "0xmix", "kind": "mixer", "sanctions_status": "hit"},
+        ],
+        "edges": [{"from": "0xroot", "to": "0xmix"}],
+    }
+    assert terminal_edge(missing) == {"amount_usd": 0, "share": 0.0, "from": "0xroot", "to": "0xmix"}
+    stored = {"exposure_path": ["0xroot", "0xmix"], "edges": []}
+    assert terminal_edge(stored) == {"amount_usd": 0, "share": 0.0, "from": "0xroot", "to": "0xmix"}
     tied = {
         "edges": [
             {"from": "a", "to": "b", "amount_usd": 5},
@@ -160,6 +188,11 @@ def test_exposure_path_for_0xabc_matches_the_graph():
     assert graph["max_edge_share"] == LOCKED_MAX_EDGE_SHARE
     assert graph["max_edge_from"] == LOCKED_MAX_EDGE_FROM
     assert graph["max_edge_to"] == LOCKED_MAX_EDGE_TO
+    assert graph["terminal_usd"] == LOCKED_TERMINAL_USD
+    assert graph["terminal_share"] == LOCKED_TERMINAL_SHARE
+    assert graph["terminal_from"] == LOCKED_TERMINAL_FROM
+    assert graph["terminal_to"] == LOCKED_TERMINAL_TO
+    assert terminal_edge(graph)["amount_usd"] == LOCKED_TERMINAL_USD
 
 
 def test_compare_route_rejects_blank_side():

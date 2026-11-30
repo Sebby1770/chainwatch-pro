@@ -137,6 +137,30 @@ export function maxEdge(graph: TraceGraph): MaxEdge {
   }
 }
 
+/**
+ * Last transfer on the shortest exposure path: the hop into the mixer or sanctions hit.
+ * Share is of path dollars, not traced volume. A direct hit or an empty path is zero.
+ */
+export function terminalEdge(graph: TraceGraph): MaxEdge {
+  const path = shortestExposurePath(graph)
+  if (path.length < 2) return { amountUsd: 0, share: 0, from: '', to: '' }
+  const fromNode = path[path.length - 2]
+  const toNode = path[path.length - 1]
+  if (!fromNode || !toNode) return { amountUsd: 0, share: 0, from: '', to: '' }
+  const edge = graph.edges.find(
+    (item) =>
+      item.from.toLowerCase() === fromNode.address.toLowerCase() &&
+      item.to.toLowerCase() === toNode.address.toLowerCase(),
+  )
+  const amountUsd = edge?.amountUsd ?? 0
+  return {
+    amountUsd,
+    share: roundShare(amountUsd, exposureUsd(graph)),
+    from: edge?.from ?? fromNode.address,
+    to: edge?.to ?? toNode.address,
+  }
+}
+
 export interface ExposureSweepRow {
   address: string
   label: string
@@ -146,6 +170,8 @@ export interface ExposureSweepRow {
   exposureShare: number
   maxEdgeUsd: number
   maxEdgeShare: number
+  terminalUsd: number
+  terminalShare: number
   path: string[]
 }
 
@@ -158,6 +184,7 @@ export function sweepWatchlist(entries: Array<{ address: string; label?: string 
       const graph = traceAddress(entry.address, 2)
       const path = shortestExposurePath(graph)
       const peak = maxEdge(graph)
+      const entryEdge = terminalEdge(graph)
       return {
         address: entry.address,
         label: entry.label?.trim() || entry.address,
@@ -167,6 +194,8 @@ export function sweepWatchlist(entries: Array<{ address: string; label?: string 
         exposureShare: exposureShare(graph),
         maxEdgeUsd: peak.amountUsd,
         maxEdgeShare: peak.share,
+        terminalUsd: entryEdge.amountUsd,
+        terminalShare: entryEdge.share,
         path: path.map((node) => node.address),
       }
     })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { childAddress, compareTraces, exposureShare, exposureUsd, maxEdge, shortestExposurePath, sweepWatchlist, traceAddress, traceUsd, type TraceGraph, type TraceNode } from './trace'
+import { childAddress, compareTraces, exposureShare, exposureUsd, maxEdge, shortestExposurePath, sweepWatchlist, terminalEdge, traceAddress, traceUsd, type TraceGraph, type TraceNode } from './trace'
 import { hashText } from './utils'
 
 const LOCKED_CHILD = '0x000a4b4e0004035e000a5d1900064e8b0009c299'
@@ -14,6 +14,10 @@ const LOCKED_MAX_EDGE_USD = 8898
 const LOCKED_MAX_EDGE_SHARE = 2781 / 10000
 const LOCKED_MAX_EDGE_FROM = '0x000a4b70000407c1000aeddd0009b58d000f3a07'
 const LOCKED_MAX_EDGE_TO = '0x0002b8ec000d8b40000471cd0009573700031101'
+const LOCKED_TERMINAL_USD = 2546
+const LOCKED_TERMINAL_SHARE = 3348 / 10000
+const LOCKED_TERMINAL_FROM = LOCKED_CHILD
+const LOCKED_TERMINAL_TO = '0x00013ec1000a927e000d30a00008057100054d44'
 
 describe('traceAddress', () => {
   it('is stable for 0xabc at depth 2', () => {
@@ -91,6 +95,7 @@ describe('shortestExposurePath', () => {
     expect(exposureUsd(clean)).toBe(0)
     expect(exposureShare(clean)).toBe(0)
     expect(maxEdge(clean)).toEqual({ amountUsd: 1, share: 1, from: '0xroot', to: '0xchild' })
+    expect(terminalEdge(clean)).toEqual({ amountUsd: 0, share: 0, from: '', to: '' })
   })
 
   it('stops on a sanctioned root and prefers the nearer mixer', () => {
@@ -99,6 +104,7 @@ describe('shortestExposurePath', () => {
     expect(exposureUsd(direct)).toBe(0)
     expect(exposureShare(direct)).toBe(0)
     expect(maxEdge(direct)).toEqual({ amountUsd: 0, share: 0, from: '', to: '' })
+    expect(terminalEdge(direct)).toEqual({ amountUsd: 0, share: 0, from: '', to: '' })
 
     const nearer = graph(
       [
@@ -117,6 +123,19 @@ describe('shortestExposurePath', () => {
     expect(traceUsd(nearer)).toBe(3)
     expect(exposureShare(nearer)).toBe(3333 / 10000)
     expect(maxEdge(nearer)).toEqual({ amountUsd: 2, share: 6667 / 10000, from: '0xmix', to: '0xfar' })
+    expect(terminalEdge(nearer)).toEqual({ amountUsd: 1, share: 1, from: '0xroot', to: '0xmix' })
+    const cased = graph(
+      [node('0xroot', 0, 'wallet', 'clear'), node('0xmix', 1, 'mixer', 'clear')],
+      [{ from: '0xRoot', to: '0xMix', amountUsd: 4, asset: 'USDC' }],
+      'indirect',
+    )
+    expect(terminalEdge(cased)).toEqual({ amountUsd: 4, share: 1, from: '0xRoot', to: '0xMix' })
+    const missing = graph(
+      [node('0xroot', 0, 'wallet', 'clear'), node('0xmix', 1, 'mixer', 'hit')],
+      [{ from: '0xroot', to: '0xmix', amountUsd: 0, asset: 'USDC' }],
+      'indirect',
+    )
+    expect(terminalEdge(missing)).toEqual({ amountUsd: 0, share: 0, from: '0xroot', to: '0xmix' })
     const tied = graph(
       [node('a', 0, 'wallet', 'clear'), node('b', 1, 'exchange', 'clear'), node('c', 1, 'exchange', 'clear')],
       [
@@ -148,6 +167,15 @@ describe('shortestExposurePath', () => {
       from: LOCKED_MAX_EDGE_FROM,
       to: LOCKED_MAX_EDGE_TO,
     })
+    expect(terminalEdge(traced)).toEqual({
+      amountUsd: LOCKED_TERMINAL_USD,
+      share: LOCKED_TERMINAL_SHARE,
+      from: LOCKED_TERMINAL_FROM,
+      to: LOCKED_TERMINAL_TO,
+    })
+    const abc = sweepWatchlist([{ address: '0xabc', label: 'abc' }])[0]
+    expect(abc?.terminalUsd).toBe(LOCKED_TERMINAL_USD)
+    expect(abc?.terminalShare).toBe(LOCKED_TERMINAL_SHARE)
   })
 
   it('ranks a watchlist sweep by exposure and keeps the same path', () => {

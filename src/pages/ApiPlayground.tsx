@@ -8,13 +8,13 @@ import { API_ENDPOINTS } from '../lib/constants'
 import { batchScanWallets } from '../lib/batchScan'
 import { scanContract } from '../lib/contractScan'
 import { screenAddress } from '../lib/sanctions'
-import { compareTraces, exposureShare, exposureUsd, maxEdge, shortestExposurePath, traceAddress, traceUsd } from '../lib/trace'
+import { compareTraces, exposureShare, exposureUsd, maxEdge, shortestExposurePath, terminalEdge, traceAddress, traceUsd } from '../lib/trace'
 import { VAULT_CATALOG, vaultToApiPayload } from '../lib/vaults'
 import { hashText, clamp } from '../lib/utils'
 
 function mockResponse(endpointId: string, body: Record<string, unknown> | null) {
   if (endpointId === 'health') {
-    return { status: 'ok', version: '6.5.0', timestamp: new Date().toISOString() }
+    return { status: 'ok', version: '6.6.0', timestamp: new Date().toISOString() }
   }
 
   if (endpointId === 'usage') {
@@ -99,6 +99,10 @@ function mockResponse(endpointId: string, body: Record<string, unknown> | null) 
       max_edge_share: maxEdge(graph).share,
       max_edge_from: maxEdge(graph).from,
       max_edge_to: maxEdge(graph).to,
+      terminal_usd: terminalEdge(graph).amountUsd,
+      terminal_share: terminalEdge(graph).share,
+      terminal_from: terminalEdge(graph).from,
+      terminal_to: terminalEdge(graph).to,
       nodes: graph.nodes.map((node) => ({
         address: node.address,
         hop: node.hop,
@@ -133,6 +137,10 @@ function mockResponse(endpointId: string, body: Record<string, unknown> | null) 
       max_edge_share: maxEdge(graph).share,
       max_edge_from: maxEdge(graph).from,
       max_edge_to: maxEdge(graph).to,
+      terminal_usd: terminalEdge(graph).amountUsd,
+      terminal_share: terminalEdge(graph).share,
+      terminal_from: terminalEdge(graph).from,
+      terminal_to: terminalEdge(graph).to,
       nodes: graph.nodes.map((node) => ({
         address: node.address,
         hop: node.hop,

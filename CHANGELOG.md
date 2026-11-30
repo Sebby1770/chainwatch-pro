@@ -1,5 +1,19 @@
 # Changelog
 
+## [6.6.0] - 2026-12-01
+
+### Added
+
+- `terminal_usd` is the last transfer on the shortest exposure path, with `terminal_share` of that path, `terminal_from`, and `terminal_to`
+- A direct hit or an empty path reports zeros. A missing edge amount is 0
+- Investigate, cases, and the watchlist sweep show that entry transfer
+- `POST /v1/trace` includes the terminal-edge fields
+- Saved cases without those fields still open; the page derives the hop from the stored graph
+
+### Changed
+
+- Bumped API and package version to 6.6.0
+
 ## [6.5.0] - 2026-11-30
 
 ### Added

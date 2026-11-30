@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { SectionTitle } from '../components/SectionTitle'
 import { createCase, evidenceFromGraph } from '../lib/cases'
 import { chains } from '../lib/constants'
-import { compareTraces, exposureShare, exposureUsd, maxEdge, shortestExposurePath, traceAddress, type Exposure, type TraceComparison, type TraceGraph } from '../lib/trace'
+import { compareTraces, exposureShare, exposureUsd, maxEdge, shortestExposurePath, terminalEdge, traceAddress, type Exposure, type TraceComparison, type TraceGraph } from '../lib/trace'
 import type { ChainId } from '../lib/types'
 import { formatCurrency } from '../lib/utils'
 
@@ -59,6 +59,7 @@ export function Investigate() {
   const pathUsd = graph ? exposureUsd(graph) : 0
   const pathShare = graph ? exposureShare(graph) : 0
   const peak = graph ? maxEdge(graph) : { amountUsd: 0, share: 0, from: '', to: '' }
+  const entry = graph ? terminalEdge(graph) : { amountUsd: 0, share: 0, from: '', to: '' }
   const columns = graph
     ? Array.from({ length: graph.depth + 1 }, (_, hop) => graph.nodes.filter((node) => node.hop === hop))
     : []
@@ -136,6 +137,11 @@ export function Investigate() {
               {peak.amountUsd > 0 ? (
                 <p className="trace-edges-title">
                   Largest transfer · {formatCurrency(peak.amountUsd)} · {(peak.share * 100).toFixed(2)}% · {peak.from} → {peak.to}
+                </p>
+              ) : null}
+              {entry.amountUsd > 0 ? (
+                <p className="trace-edges-title">
+                  Entry transfer · {formatCurrency(entry.amountUsd)} · {(entry.share * 100).toFixed(2)}% of the exposure path · {entry.from} → {entry.to}
                 </p>
               ) : null}
               <ul className="trace-edges">

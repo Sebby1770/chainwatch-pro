@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { SectionTitle } from '../components/SectionTitle'
 import { caseToGraph, deleteCase, listCases, updateCase, type CaseStatus, type InvestigationCase } from '../lib/cases'
-import { compareTraces, exposureShare, exposureUsd, maxEdge, shortestExposurePath } from '../lib/trace'
+import { compareTraces, exposureShare, exposureUsd, maxEdge, shortestExposurePath, terminalEdge } from '../lib/trace'
 import { formatCurrency, formatTimeAgo } from '../lib/utils'
 
 const statuses: CaseStatus[] = ['open', 'review', 'closed']
@@ -34,6 +34,16 @@ export function Cases() {
       }
     : evidenceGraph
       ? maxEdge(evidenceGraph)
+      : { amountUsd: 0, share: 0, from: '', to: '' }
+  const entry = storedPeak?.terminalUsd != null
+    ? {
+        amountUsd: storedPeak.terminalUsd,
+        share: storedPeak.terminalShare ?? 0,
+        from: storedPeak.terminalFrom ?? '',
+        to: storedPeak.terminalTo ?? '',
+      }
+    : evidenceGraph
+      ? terminalEdge(evidenceGraph)
       : { amountUsd: 0, share: 0, from: '', to: '' }
   const selectedGraph = selected ? caseToGraph(selected) : null
   const compareTarget = cases.find((item) => item.id === compareId) ?? null
@@ -148,6 +158,11 @@ export function Cases() {
                     {peak.amountUsd > 0 ? (
                       <p className="trace-edges-title">
                         Largest transfer · {formatCurrency(peak.amountUsd)} · {(peak.share * 100).toFixed(2)}% · {peak.from} → {peak.to}
+                      </p>
+                    ) : null}
+                    {entry.amountUsd > 0 ? (
+                      <p className="trace-edges-title">
+                        Entry transfer · {formatCurrency(entry.amountUsd)} · {(entry.share * 100).toFixed(2)}% of the exposure path · {entry.from} → {entry.to}
                       </p>
                     ) : null}
                     {exposurePath.length > 0 ? (

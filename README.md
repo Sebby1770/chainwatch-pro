@@ -2,7 +2,7 @@
 
 ChainWatch Pro is a GitHub-ready Web3 SaaS starter for wallet risk scoring, vault intelligence, contract scanning, paid alerts, and subscription revenue planning.
 
-Version 6.5 names the largest transfer in a trace, the share of volume it represents, and the two addresses on that edge.
+Version 6.6 names the last transfer on the shortest exposure path, its share of that path, and the two addresses on that hop.
 
 ## What it includes
 
