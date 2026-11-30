@@ -1,8 +1,8 @@
 import clsx from 'clsx'
 import { motion } from 'framer-motion'
-import { Download, Plus, Search, Tag, Trash2, Upload, Wallet } from 'lucide-react'
+import { Download, GitBranch, Plus, Search, Tag, Trash2, Upload, Wallet } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { SectionTitle } from '../components/SectionTitle'
 import { useLocalStorage } from '../hooks/useLocalStorage'
@@ -240,6 +240,13 @@ export function Watchlist() {
                   <Search size={16} aria-hidden="true" />
                   Quick scan
                 </button>
+                <Link
+                  to={`/investigate?address=${encodeURIComponent(entry.address)}`}
+                  className="secondary-button"
+                >
+                  <GitBranch size={16} aria-hidden="true" />
+                  Investigate
+                </Link>
                 <button type="button" className="icon-button" onClick={() => removeWallet(entry.id)} aria-label="Remove wallet">
                   <Trash2 size={16} aria-hidden="true" />
                 </button>

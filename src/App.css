@@ -30,6 +30,7 @@
   top: 0;
   z-index: 20;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
@@ -83,6 +84,7 @@
 
 .topbar nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 6px;
@@ -93,12 +95,12 @@
 }
 
 .topbar nav a {
-  min-width: 86px;
-  padding: 8px 12px;
+  min-width: 0;
+  padding: 8px 10px;
   color: #374151;
   border-radius: 6px;
   text-align: center;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .topbar nav a:hover,
@@ -2352,5 +2354,264 @@ main {
 @media (max-width: 1180px) {
   .usage-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* v6: investigations */
+.trace-form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(110px, 150px) minmax(140px, 180px) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.trace-form label,
+.case-editor label {
+  display: grid;
+  gap: 6px;
+}
+
+.trace-form label span,
+.case-editor label span,
+.exposure-banner > div > span {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.trace-form input,
+.trace-form select,
+.case-editor select,
+.case-editor textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-strong);
+}
+
+.case-editor textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+
+.exposure-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.exposure-banner strong {
+  display: block;
+  margin-top: 2px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.exposure-banner p {
+  margin-top: 4px;
+  color: var(--text);
+}
+
+.exposure-banner.direct {
+  background: color-mix(in srgb, var(--red) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--red) 40%, var(--border));
+}
+
+.exposure-banner.direct strong {
+  color: var(--red);
+}
+
+.exposure-banner.indirect {
+  background: color-mix(in srgb, var(--amber) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--amber) 42%, var(--border));
+}
+
+.exposure-banner.indirect strong {
+  color: var(--amber);
+}
+
+.exposure-banner.none {
+  background: color-mix(in srgb, var(--teal) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--teal) 40%, var(--border));
+}
+
+.exposure-banner.none strong {
+  color: var(--teal-dark);
+}
+
+.exposure-banner .status-pill {
+  margin-bottom: 0;
+}
+
+.trace-hops {
+  display: grid;
+  gap: 12px;
+}
+
+.trace-hop {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+
+.trace-hop h3,
+.trace-edges-title {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.trace-edges-title {
+  margin-top: 16px;
+}
+
+.trace-node {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+
+.trace-node code,
+.trace-edges code,
+.case-row code {
+  color: var(--text-muted);
+  font-size: 11px;
+  word-break: break-all;
+}
+
+.trace-node .status-pill {
+  margin-bottom: 0;
+}
+
+.trace-edges {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trace-edges li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.case-actions,
+.history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.case-actions {
+  margin-top: 14px;
+}
+
+.cases-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.case-list {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.case-row {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.case-row strong {
+  color: var(--text-strong);
+}
+
+.case-row small {
+  color: var(--text-muted);
+}
+
+.case-row.active {
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 12%, var(--surface));
+}
+
+.case-editor {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.case-editor-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.case-editor-head p {
+  margin-top: 4px;
+  color: var(--text-muted);
+}
+
+.case-editor-head .status-pill {
+  margin: 0;
+}
+
+.watchlist-card-actions {
+  flex-wrap: wrap;
+}
+
+[data-theme='dark'] .exposure-banner.direct strong {
+  color: #fca5a5;
+}
+
+[data-theme='dark'] .exposure-banner.indirect strong {
+  color: #fcd34d;
+}
+
+[data-theme='dark'] .exposure-banner.none strong {
+  color: #5eead4;
+}
+
+@media (max-width: 860px) {
+  .trace-form,
+  .cases-layout,
+  .trace-hops,
+  .trace-edges li {
+    grid-template-columns: 1fr;
   }
 }

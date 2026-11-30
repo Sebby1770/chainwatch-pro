@@ -1,17 +1,18 @@
 from __future__ import annotations
 
 import logging
+from collections import deque
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("chainwatch")
 
-app = FastAPI(title="ChainWatch Pro API", version="5.0.0")
+app = FastAPI(title="ChainWatch Pro API", version="6.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -237,7 +238,7 @@ class ContractScanResponse(BaseModel):
 def health() -> dict[str, str]:
     return {
         "status": "ok",
-        "version": "5.0.0",
+        "version": "6.0.0",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -317,6 +318,94 @@ class BatchScanRequest(BaseModel):
 
 
 SANCTION_LISTS = ["OFAC SDN", "EU Restrictive", "UN 1267"]
+ENTITY_KINDS = ("wallet", "exchange", "mixer", "bridge", "treasury")
+
+
+def screen_address(address: str) -> dict[str, Any]:
+    seed = hash_text(address.strip().lower())
+    status = "hit" if seed % 17 == 0 else "watch" if seed % 7 == 0 else "clear"
+    return {
+        "address": address,
+        "status": status,
+        "score": 92 if status == "hit" else 58 if status == "watch" else 8,
+        "lists": [] if status == "clear" else [SANCTION_LISTS[seed % len(SANCTION_LISTS)]],
+    }
+
+
+def child_address(parent: str, hop: int, slot: int) -> str:
+    hash_value = hash_text(f"{parent.strip().lower()}|{hop}|{slot}")
+    body = ""
+    for index in range(5):
+        hash_value = (hash_value * 33 + hop * 17 + slot + index) % 1_000_003
+        body += format(hash_value, "08x")
+    return "0x" + body[:40]
+
+
+def clamp_depth(depth: int) -> int:
+    if depth < 1:
+        return 1
+    if depth > 3:
+        return 3
+    return depth
+
+
+def short_address(address: str) -> str:
+    return f"{address[:6]}…{address[-4:]}"
+
+
+def trace_address(root: str, depth: int = 2) -> dict[str, Any]:
+    normalized = root.strip()
+    clamped = clamp_depth(depth)
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, Any]] = []
+    seen: set[str] = {normalized.lower()}
+    queue: deque[tuple[str, int]] = deque([(normalized, 0)])
+
+    while queue:
+        address, hop = queue.popleft()
+        kind = ENTITY_KINDS[hash_text(address.lower()) % len(ENTITY_KINDS)]
+        status = screen_address(address)["status"]
+        nodes.append(
+            {
+                "address": address,
+                "hop": hop,
+                "kind": kind,
+                "label": f"{kind} {short_address(address)}",
+                "sanctions_status": status,
+            }
+        )
+        if hop >= clamped:
+            continue
+        for slot in (0, 1):
+            child = child_address(address, hop + 1, slot)
+            if child.lower() in seen:
+                continue
+            seen.add(child.lower())
+            edges.append(
+                {
+                    "from": address,
+                    "to": child,
+                    "amount_usd": 100 + (hash_text(f"{address}|{child}") % 9000),
+                    "asset": "USDC",
+                }
+            )
+            queue.append((child, hop + 1))
+
+    root_status = nodes[0]["sanctions_status"] if nodes else "clear"
+    if root_status == "hit":
+        exposure = "direct"
+    elif any(node["kind"] == "mixer" or node["sanctions_status"] == "hit" for node in nodes[1:]):
+        exposure = "indirect"
+    else:
+        exposure = "none"
+
+    return {
+        "root": normalized,
+        "depth": clamped,
+        "exposure": exposure,
+        "nodes": nodes,
+        "edges": edges,
+    }
 
 
 @app.post("/v1/scan/batch")
@@ -344,14 +433,50 @@ def scan_batch(payload: BatchScanRequest) -> dict[str, Any]:
 
 @app.get("/v1/sanctions/{address}")
 def sanctions_screen(address: str) -> dict[str, Any]:
-    seed = hash_text(address.strip().lower())
-    status = "hit" if seed % 17 == 0 else "watch" if seed % 7 == 0 else "clear"
+    return screen_address(address)
+
+
+class TraceRequest(BaseModel):
+    address: str
+    depth: int = 2
+
+
+@app.post("/v1/trace")
+def trace_wallet(payload: TraceRequest) -> dict[str, Any]:
+    """Counterparty trace. Response fields are snake_case (`sanctions_status`, `amount_usd`)."""
+    address = payload.address.strip()
+    if not address:
+        raise HTTPException(status_code=422, detail="address is required")
+    return trace_address(address, payload.depth)
+
+
+class TraceCompareRequest(BaseModel):
+    left: str
+    right: str
+    depth: int = 2
+
+
+def compare_traces(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:
+    right_keys = {node["address"].lower() for node in right["nodes"]}
+    left_keys = {node["address"].lower() for node in left["nodes"]}
+    shared = [node["address"] for node in left["nodes"] if node["address"].lower() in right_keys]
     return {
-        "address": address,
-        "status": status,
-        "score": 92 if status == "hit" else 58 if status == "watch" else 8,
-        "lists": [] if status == "clear" else [SANCTION_LISTS[seed % len(SANCTION_LISTS)]],
+        "shared": shared,
+        "only_left": sum(1 for node in left["nodes"] if node["address"].lower() not in right_keys),
+        "only_right": sum(1 for node in right["nodes"] if node["address"].lower() not in left_keys),
+        "left": left,
+        "right": right,
     }
+
+
+@app.post("/v1/trace/compare")
+def trace_compare(payload: TraceCompareRequest) -> dict[str, Any]:
+    """Shared counterparties between two deterministic traces."""
+    left = payload.left.strip()
+    right = payload.right.strip()
+    if not left or not right:
+        raise HTTPException(status_code=422, detail="left and right addresses are required")
+    return compare_traces(trace_address(left, payload.depth), trace_address(right, payload.depth))
 
 
 @app.get("/v1/vaults")

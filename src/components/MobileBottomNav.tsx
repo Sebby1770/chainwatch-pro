@@ -1,12 +1,12 @@
 import clsx from 'clsx'
-import { Bell, Home, LayoutDashboard, ScanSearch, Vault, Wallet } from 'lucide-react'
+import { Bell, GitBranch, Home, LayoutDashboard, ScanSearch, Wallet } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
 const mobileNavItems = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/watchlist', label: 'Watchlist', icon: Wallet },
-  { to: '/vaults', label: 'Vaults', icon: Vault },
+  { to: '/investigate', label: 'Investigate', icon: GitBranch },
   { to: '/scanner', label: 'Scanner', icon: ScanSearch },
   { to: '/alerts', label: 'Alerts', icon: Bell },
 ]

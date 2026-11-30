@@ -1,5 +1,31 @@
 # Changelog
 
+## [6.1.0] - 2026-11-30
+
+### Added
+
+- Compare two traces on Investigate and between saved cases
+- Case files store the trace graph they were opened from
+- `POST /v1/trace/compare` returns shared addresses plus both graphs
+
+### Changed
+
+- Bumped API and package version to 6.1.0
+
+## [6.0.0] - 2026-11-30
+
+### Added
+
+- Deterministic multi-hop counterparty trace shared by the Investigate page and `POST /v1/trace`
+- Investigation case files at `/cases` (localStorage key `chainwatch.cases.v1`)
+- Alert rule engine that evaluates watchlist scan context instead of only simulating history
+- Investigate and Cases navigation, plus watchlist links into a prefilled trace
+
+### Changed
+
+- Bumped API and package version to 6.0.0
+- Trace API responses use snake_case (`sanctions_status`, `amount_usd`) like the rest of the stub
+
 ## [5.0.0] - 2026-08-19
 
 ### Added

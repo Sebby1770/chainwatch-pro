@@ -5,11 +5,15 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { AlertDigestPreview } from '../components/AlertDigestPreview'
 import { SectionTitle } from '../components/SectionTitle'
-import { useUsageCounters } from '../hooks/useUsageCounters'
 import { useLocalStorage } from '../hooks/useLocalStorage'
+import { useUsageCounters } from '../hooks/useUsageCounters'
+import { useWatchlistLabels } from '../hooks/useWatchlistLabels'
 import { chains } from '../lib/constants'
+import { evaluateRules } from '../lib/rules'
+import { screenAddress } from '../lib/sanctions'
+import { traceAddress } from '../lib/trace'
 import type { AlertHistoryItem, AlertRule, AlertType, ChainId } from '../lib/types'
-import { formatTimeAgo, hashText } from '../lib/utils'
+import { computeRiskScore, formatTimeAgo, hashText } from '../lib/utils'
 
 const DEFAULT_RULES: AlertRule[] = [
   {
@@ -49,7 +53,9 @@ function generateHistory(rules: AlertRule[]): AlertHistoryItem[] {
 
 export function Alerts() {
   const { increment } = useUsageCounters()
+  const { watchlist } = useWatchlistLabels()
   const [rules, setRules] = useLocalStorage<AlertRule[]>('chainwatch-alert-rules', DEFAULT_RULES)
+  const [engineHistory, setEngineHistory] = useState<AlertHistoryItem[]>([])
   const [draft, setDraft] = useState({
     name: '',
     chain: 'base' as ChainId,
@@ -57,7 +63,38 @@ export function Alerts() {
     threshold: 2,
   })
 
-  const history = useMemo(() => generateHistory(rules), [rules])
+  const simulatedHistory = useMemo(() => generateHistory(rules), [rules])
+  const history = useMemo(() => [...engineHistory, ...simulatedHistory], [engineHistory, simulatedHistory])
+
+  const runAgainstWatchlist = () => {
+    if (watchlist.length === 0) {
+      toast.error('Watchlist is empty')
+      return
+    }
+
+    const fired = watchlist.flatMap((entry, index) => {
+      const chain = chains[index % chains.length]
+      const { riskScore } = computeRiskScore(entry.address, chain.baseRisk, 0)
+      const screening = screenAddress(entry.address)
+      const trace = traceAddress(entry.address, 1)
+      const largestTransferUsd = trace.edges.reduce((max, edge) => Math.max(max, edge.amountUsd), 0)
+      return evaluateRules(rules, {
+        address: entry.address,
+        chain: chain.id,
+        riskScore,
+        sanctionsStatus: screening.status,
+        exposure: trace.exposure,
+        largestTransferUsd,
+      })
+    })
+
+    setEngineHistory((current) => [...fired, ...current])
+    toast.success(
+      fired.length === 0
+        ? 'Rules ran — nothing fired'
+        : `Added ${fired.length} watchlist alert${fired.length === 1 ? '' : 's'}`,
+    )
+  }
 
   const addRule = () => {
     if (!draft.name.trim()) {
@@ -178,13 +215,20 @@ export function Alerts() {
           <SectionTitle
             icon={Bell}
             eyebrow="History"
-            title="Simulated alert history"
-            action={<AlertDigestPreview history={history} />}
+            title="Alert history"
+            action={
+              <div className="history-actions">
+                <button type="button" className="secondary-button" onClick={runAgainstWatchlist}>
+                  Run against watchlist
+                </button>
+                <AlertDigestPreview history={history} />
+              </div>
+            }
           />
           <div className="alert-list history-list">
             {history.map((item, index) => (
               <motion.div
-                key={item.id}
+                key={`${item.id}-${item.timestamp}-${index}`}
                 className={clsx('alert-row', item.severity)}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}

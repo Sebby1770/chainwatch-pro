@@ -2,12 +2,14 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Alerts } from './pages/Alerts'
 import { ApiPlayground } from './pages/ApiPlayground'
+import { Cases } from './pages/Cases'
 import { Compliance } from './pages/Compliance'
 import { ContractScanner } from './pages/ContractScanner'
 import { Dashboard } from './pages/Dashboard'
 import { Docs } from './pages/Docs'
 import { GraphQLPlayground } from './pages/GraphQLPlayground'
 import { Home } from './pages/Home'
+import { Investigate } from './pages/Investigate'
 import { Pricing } from './pages/Pricing'
 import { Settings } from './pages/Settings'
 import { Vaults } from './pages/Vaults'
@@ -22,6 +24,8 @@ function App() {
           <Route index element={<Home />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="watchlist" element={<Watchlist />} />
+          <Route path="investigate" element={<Investigate />} />
+          <Route path="cases" element={<Cases />} />
           <Route path="alerts" element={<Alerts />} />
           <Route path="pricing" element={<Pricing />} />
           <Route path="docs" element={<Docs />} />

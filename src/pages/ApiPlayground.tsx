@@ -8,12 +8,13 @@ import { API_ENDPOINTS } from '../lib/constants'
 import { batchScanWallets } from '../lib/batchScan'
 import { scanContract } from '../lib/contractScan'
 import { screenAddress } from '../lib/sanctions'
+import { compareTraces, traceAddress } from '../lib/trace'
 import { VAULT_CATALOG, vaultToApiPayload } from '../lib/vaults'
 import { hashText, clamp } from '../lib/utils'
 
 function mockResponse(endpointId: string, body: Record<string, unknown> | null) {
   if (endpointId === 'health') {
-    return { status: 'ok', version: '5.0.0', timestamp: new Date().toISOString() }
+    return { status: 'ok', version: '6.0.0', timestamp: new Date().toISOString() }
   }
 
   if (endpointId === 'usage') {
@@ -80,6 +81,63 @@ function mockResponse(endpointId: string, body: Record<string, unknown> | null) 
 
   if (endpointId === 'sanctions') {
     return screenAddress('0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266')
+  }
+
+  if (endpointId === 'trace') {
+    const address = String(body?.address ?? '0xabc')
+    const depthValue = Number(body?.depth ?? 2)
+    const graph = traceAddress(address, Number.isFinite(depthValue) ? depthValue : 2)
+    return {
+      root: graph.root,
+      depth: graph.depth,
+      exposure: graph.exposure,
+      nodes: graph.nodes.map((node) => ({
+        address: node.address,
+        hop: node.hop,
+        kind: node.kind,
+        label: node.label,
+        sanctions_status: node.sanctionsStatus,
+      })),
+      edges: graph.edges.map((edge) => ({
+        from: edge.from,
+        to: edge.to,
+        amount_usd: edge.amountUsd,
+        asset: edge.asset,
+      })),
+    }
+  }
+
+  if (endpointId === 'trace-compare') {
+    const depthValue = Number(body?.depth ?? 2)
+    const depth = Number.isFinite(depthValue) ? depthValue : 2
+    const left = traceAddress(String(body?.left ?? '0xabc'), depth)
+    const right = traceAddress(String(body?.right ?? '0xdef'), depth)
+    const comparison = compareTraces(left, right)
+    const toApi = (graph: ReturnType<typeof traceAddress>) => ({
+      root: graph.root,
+      depth: graph.depth,
+      exposure: graph.exposure,
+      nodes: graph.nodes.map((node) => ({
+        address: node.address,
+        hop: node.hop,
+        kind: node.kind,
+        label: node.label,
+        sanctions_status: node.sanctionsStatus,
+      })),
+      edges: graph.edges.map((edge) => ({
+        from: edge.from,
+        to: edge.to,
+        amount_usd: edge.amountUsd,
+        asset: edge.asset,
+      })),
+    })
+    return {
+      shared: comparison.shared.map((node) => node.address),
+      only_left: comparison.onlyLeft,
+      only_right: comparison.onlyRight,
+      left: toApi(left),
+      right: toApi(right),
+    }
   }
 
   if (endpointId === 'alerts') {
@@ -171,7 +229,7 @@ export function ApiPlayground() {
       <section className="panel">
         <SectionTitle icon={Terminal} eyebrow="Console" title="Interactive API playground" />
         <p className="api-intro">
-          Mock responses for <code>/v1/scan</code>, <code>/v1/vaults</code>, <code>/v1/usage</code>, and <code>/v1/scan/contract</code>.
+          Mock responses for <code>/v1/scan</code>, <code>/v1/trace</code>, <code>/v1/vaults</code>, <code>/v1/usage</code>, and <code>/v1/scan/contract</code>.
           Connect to the FastAPI backend at <code>http://localhost:8000</code> in production.
         </p>
       </section>

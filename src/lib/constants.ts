@@ -123,6 +123,27 @@ export const API_ENDPOINTS = [
     defaultBody: null,
   },
   {
+    id: 'trace',
+    method: 'POST',
+    path: '/v1/trace',
+    description: 'Deterministic multi-hop counterparty trace',
+    defaultBody: {
+      address: '0xabc',
+      depth: 2,
+    },
+  },
+  {
+    id: 'trace-compare',
+    method: 'POST',
+    path: '/v1/trace/compare',
+    description: 'Shared counterparties between two traces',
+    defaultBody: {
+      left: '0xabc',
+      right: '0xdef',
+      depth: 2,
+    },
+  },
+  {
     id: 'health',
     method: 'GET',
     path: '/health',

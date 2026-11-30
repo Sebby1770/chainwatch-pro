@@ -13,6 +13,8 @@ const navItems = [
   { to: '/', label: 'Home', end: true },
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/watchlist', label: 'Watchlist' },
+  { to: '/investigate', label: 'Investigate' },
+  { to: '/cases', label: 'Cases' },
   { to: '/vaults', label: 'Vaults' },
   { to: '/scanner', label: 'Scanner' },
   { to: '/alerts', label: 'Alerts' },

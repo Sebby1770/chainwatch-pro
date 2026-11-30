@@ -1,4 +1,4 @@
-import { BookOpen, Code2, Rocket } from 'lucide-react'
+import { BookOpen, Code2, GitBranch, Rocket } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { SectionTitle } from '../components/SectionTitle'
 
@@ -8,6 +8,7 @@ const endpoints = [
   { method: 'GET', path: '/v1/vaults', body: '—', response: 'vaults[] with apy, tvl, risk_score, auditors' },
   { method: 'GET', path: '/v1/usage', body: '—', response: 'api_calls, wallet_scans, alerts_sent, quota' },
   { method: 'GET', path: '/v1/alerts', body: '—', response: 'alerts[] with severity, chain, message' },
+  { method: 'POST', path: '/v1/trace', body: '{ address, depth }', response: 'root, exposure, nodes[], edges[] (snake_case)' },
   { method: 'GET', path: '/health', body: '—', response: '{ status: "ok" }' },
 ]
 
@@ -41,6 +42,22 @@ const scan = await client.scan({
 
 console.log(scan.risk_score, scan.health_score)`}</pre>
           <p>The SDK wraps the REST API with typed responses. Point it at <code>http://localhost:8000</code> during local development.</p>
+        </div>
+      </section>
+
+      <section className="panel">
+        <SectionTitle icon={GitBranch} eyebrow="Investigations" title="Trace and case files" />
+        <div className="docs-content">
+          <p>
+            <code>POST /v1/trace</code> accepts <code>{'{ address, depth }'}</code> and returns a deterministic
+            counterparty graph. Depth is clamped to 1–3. The API uses snake_case (<code>sanctions_status</code>,{' '}
+            <code>amount_usd</code>) to match the rest of the stub. Exposure is <code>direct</code>,{' '}
+            <code>indirect</code>, or <code>none</code>. Open a case from <Link to="/investigate">Investigate</Link>;
+            case files stay in this browser under <code>chainwatch.cases.v1</code>, including the saved
+            graph, and are listed on <Link to="/cases">Cases</Link>.{' '}
+            <code>POST /v1/trace/compare</code> takes <code>{'{ left, right, depth }'}</code> and returns
+            the shared addresses.
+          </p>
         </div>
       </section>
 
