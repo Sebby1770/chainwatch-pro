@@ -8,13 +8,13 @@ import { API_ENDPOINTS } from '../lib/constants'
 import { batchScanWallets } from '../lib/batchScan'
 import { scanContract } from '../lib/contractScan'
 import { screenAddress } from '../lib/sanctions'
-import { compareTraces, exposureShare, exposureUsd, shortestExposurePath, traceAddress, traceUsd } from '../lib/trace'
+import { compareTraces, exposureShare, exposureUsd, maxEdge, shortestExposurePath, traceAddress, traceUsd } from '../lib/trace'
 import { VAULT_CATALOG, vaultToApiPayload } from '../lib/vaults'
 import { hashText, clamp } from '../lib/utils'
 
 function mockResponse(endpointId: string, body: Record<string, unknown> | null) {
   if (endpointId === 'health') {
-    return { status: 'ok', version: '6.4.0', timestamp: new Date().toISOString() }
+    return { status: 'ok', version: '6.5.0', timestamp: new Date().toISOString() }
   }
 
   if (endpointId === 'usage') {
@@ -95,6 +95,10 @@ function mockResponse(endpointId: string, body: Record<string, unknown> | null) 
       exposure_usd: exposureUsd(graph),
       trace_usd: traceUsd(graph),
       exposure_share: exposureShare(graph),
+      max_edge_usd: maxEdge(graph).amountUsd,
+      max_edge_share: maxEdge(graph).share,
+      max_edge_from: maxEdge(graph).from,
+      max_edge_to: maxEdge(graph).to,
       nodes: graph.nodes.map((node) => ({
         address: node.address,
         hop: node.hop,
@@ -125,6 +129,10 @@ function mockResponse(endpointId: string, body: Record<string, unknown> | null) 
       exposure_usd: exposureUsd(graph),
       trace_usd: traceUsd(graph),
       exposure_share: exposureShare(graph),
+      max_edge_usd: maxEdge(graph).amountUsd,
+      max_edge_share: maxEdge(graph).share,
+      max_edge_from: maxEdge(graph).from,
+      max_edge_to: maxEdge(graph).to,
       nodes: graph.nodes.map((node) => ({
         address: node.address,
         hop: node.hop,

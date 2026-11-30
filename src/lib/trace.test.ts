@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { childAddress, compareTraces, exposureShare, exposureUsd, shortestExposurePath, sweepWatchlist, traceAddress, traceUsd, type TraceGraph, type TraceNode } from './trace'
+import { childAddress, compareTraces, exposureShare, exposureUsd, maxEdge, shortestExposurePath, sweepWatchlist, traceAddress, traceUsd, type TraceGraph, type TraceNode } from './trace'
 import { hashText } from './utils'
 
 const LOCKED_CHILD = '0x000a4b4e0004035e000a5d1900064e8b0009c299'
@@ -10,6 +10,10 @@ const LOCKED_EXPOSURE_PATH = [
 ]
 const LOCKED_EXPOSURE_USD = 7605
 const LOCKED_EXPOSURE_SHARE = 2377 / 10000
+const LOCKED_MAX_EDGE_USD = 8898
+const LOCKED_MAX_EDGE_SHARE = 2781 / 10000
+const LOCKED_MAX_EDGE_FROM = '0x000a4b70000407c1000aeddd0009b58d000f3a07'
+const LOCKED_MAX_EDGE_TO = '0x0002b8ec000d8b40000471cd0009573700031101'
 
 describe('traceAddress', () => {
   it('is stable for 0xabc at depth 2', () => {
@@ -86,6 +90,7 @@ describe('shortestExposurePath', () => {
     expect(shortestExposurePath(clean)).toEqual([])
     expect(exposureUsd(clean)).toBe(0)
     expect(exposureShare(clean)).toBe(0)
+    expect(maxEdge(clean)).toEqual({ amountUsd: 1, share: 1, from: '0xroot', to: '0xchild' })
   })
 
   it('stops on a sanctioned root and prefers the nearer mixer', () => {
@@ -93,6 +98,7 @@ describe('shortestExposurePath', () => {
     expect(shortestExposurePath(direct).map((item) => item.address)).toEqual(['0xroot'])
     expect(exposureUsd(direct)).toBe(0)
     expect(exposureShare(direct)).toBe(0)
+    expect(maxEdge(direct)).toEqual({ amountUsd: 0, share: 0, from: '', to: '' })
 
     const nearer = graph(
       [
@@ -110,6 +116,15 @@ describe('shortestExposurePath', () => {
     expect(exposureUsd(nearer)).toBe(1)
     expect(traceUsd(nearer)).toBe(3)
     expect(exposureShare(nearer)).toBe(3333 / 10000)
+    expect(maxEdge(nearer)).toEqual({ amountUsd: 2, share: 6667 / 10000, from: '0xmix', to: '0xfar' })
+    const tied = graph(
+      [node('a', 0, 'wallet', 'clear'), node('b', 1, 'exchange', 'clear'), node('c', 1, 'exchange', 'clear')],
+      [
+        { from: 'a', to: 'b', amountUsd: 5, asset: 'USDC' },
+        { from: 'a', to: 'c', amountUsd: 5, asset: 'USDC' },
+      ],
+    )
+    expect(maxEdge(tied).to).toBe('b')
   })
 
   it('locks the path for 0xabc at depth 2', () => {
@@ -127,6 +142,12 @@ describe('shortestExposurePath', () => {
     expect(exposureUsd(traced)).toBe(LOCKED_EXPOSURE_USD)
     expect(traceUsd(traced)).toBeGreaterThan(LOCKED_EXPOSURE_USD)
     expect(exposureShare(traced)).toBe(LOCKED_EXPOSURE_SHARE)
+    expect(maxEdge(traced)).toEqual({
+      amountUsd: LOCKED_MAX_EDGE_USD,
+      share: LOCKED_MAX_EDGE_SHARE,
+      from: LOCKED_MAX_EDGE_FROM,
+      to: LOCKED_MAX_EDGE_TO,
+    })
   })
 
   it('ranks a watchlist sweep by exposure and keeps the same path', () => {

@@ -15,6 +15,7 @@ from app import (
     hash_text,
     exposure_share,
     exposure_usd,
+    max_edge,
     shortest_exposure_path,
     trace_usd,
     trace_address,
@@ -30,6 +31,10 @@ LOCKED_EXPOSURE_PATH = [
 ]
 LOCKED_EXPOSURE_USD = 7605
 LOCKED_EXPOSURE_SHARE = 2377 / 10000
+LOCKED_MAX_EDGE_USD = 8898
+LOCKED_MAX_EDGE_SHARE = 2781 / 10000
+LOCKED_MAX_EDGE_FROM = "0x000a4b70000407c1000aeddd0009b58d000f3a07"
+LOCKED_MAX_EDGE_TO = "0x0002b8ec000d8b40000471cd0009573700031101"
 
 
 def test_hash_text_matches_javascript():
@@ -101,6 +106,7 @@ def test_shortest_path_stops_at_root_hit_and_skips_clean_graphs():
     assert exposure_usd(clean) == 0
     assert exposure_share(direct) == 0
     assert exposure_share(clean) == 0
+    assert max_edge(direct) == {"amount_usd": 0, "share": 0.0, "from": "", "to": ""}
     nearer = {
         "root": "0xroot",
         "nodes": [
@@ -117,6 +123,17 @@ def test_shortest_path_stops_at_root_hit_and_skips_clean_graphs():
     assert exposure_usd(nearer) == 10
     assert trace_usd(nearer) == 60
     assert exposure_share(nearer) == 1667 / 10000
+    assert max_edge(nearer)["amount_usd"] == 50
+    assert max_edge(nearer)["share"] == 8333 / 10000
+    assert max_edge(nearer)["from"] == "0xmix"
+    assert max_edge(nearer)["to"] == "0xfar"
+    tied = {
+        "edges": [
+            {"from": "a", "to": "b", "amount_usd": 5},
+            {"from": "a", "to": "c", "amount_usd": 5},
+        ]
+    }
+    assert max_edge(tied)["to"] == "b"
 
 
 def test_exposure_path_for_0xabc_matches_the_graph():
@@ -139,6 +156,10 @@ def test_exposure_path_for_0xabc_matches_the_graph():
     assert graph["trace_usd"] > LOCKED_EXPOSURE_USD
     assert graph["exposure_share"] == exposure_share(graph)
     assert graph["exposure_share"] == LOCKED_EXPOSURE_SHARE
+    assert graph["max_edge_usd"] == LOCKED_MAX_EDGE_USD
+    assert graph["max_edge_share"] == LOCKED_MAX_EDGE_SHARE
+    assert graph["max_edge_from"] == LOCKED_MAX_EDGE_FROM
+    assert graph["max_edge_to"] == LOCKED_MAX_EDGE_TO
 
 
 def test_compare_route_rejects_blank_side():

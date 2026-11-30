@@ -97,16 +97,44 @@ export function traceUsd(graph: TraceGraph): number {
 }
 
 /**
+ * `part / total` rounded to 4 decimals, half away from zero.
+ * Matches the Python stub. Zero when either side is not positive.
+ */
+export function roundShare(part: number, total: number): number {
+  if (total <= 0 || part <= 0) return 0
+  const scaled = Math.floor((part * 10000 + Math.floor(total / 2)) / total)
+  return scaled / 10000
+}
+
+/**
  * Exposure dollars divided by traced volume, rounded to 4 decimals.
- * Half away from zero, so the value matches the Python stub.
  * A root-only hit, an empty path, or a zero-volume trace is 0.
  */
 export function exposureShare(graph: TraceGraph): number {
+  return roundShare(exposureUsd(graph), traceUsd(graph))
+}
+
+export interface MaxEdge {
+  amountUsd: number
+  share: number
+  from: string
+  to: string
+}
+
+/** Largest single transfer in the trace. The first edge wins a tie. Empty when there are no edges. */
+export function maxEdge(graph: TraceGraph): MaxEdge {
   const traced = traceUsd(graph)
-  const exposure = exposureUsd(graph)
-  if (traced <= 0 || exposure <= 0) return 0
-  const scaled = Math.floor((exposure * 10000 + Math.floor(traced / 2)) / traced)
-  return scaled / 10000
+  let best: TraceEdge | undefined
+  for (const edge of graph.edges) {
+    if (!best || edge.amountUsd > best.amountUsd) best = edge
+  }
+  if (!best) return { amountUsd: 0, share: 0, from: '', to: '' }
+  return {
+    amountUsd: best.amountUsd,
+    share: roundShare(best.amountUsd, traced),
+    from: best.from,
+    to: best.to,
+  }
 }
 
 export interface ExposureSweepRow {
@@ -116,6 +144,8 @@ export interface ExposureSweepRow {
   hops: number
   exposureUsd: number
   exposureShare: number
+  maxEdgeUsd: number
+  maxEdgeShare: number
   path: string[]
 }
 
@@ -127,6 +157,7 @@ export function sweepWatchlist(entries: Array<{ address: string; label?: string 
     .map((entry) => {
       const graph = traceAddress(entry.address, 2)
       const path = shortestExposurePath(graph)
+      const peak = maxEdge(graph)
       return {
         address: entry.address,
         label: entry.label?.trim() || entry.address,
@@ -134,6 +165,8 @@ export function sweepWatchlist(entries: Array<{ address: string; label?: string 
         hops: path.length > 0 ? path.length - 1 : 0,
         exposureUsd: exposureUsd(graph),
         exposureShare: exposureShare(graph),
+        maxEdgeUsd: peak.amountUsd,
+        maxEdgeShare: peak.share,
         path: path.map((node) => node.address),
       }
     })

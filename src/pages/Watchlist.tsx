@@ -200,7 +200,7 @@ export function Watchlist() {
                 <strong>
                   {row.exposure === 'none'
                     ? 'no hit'
-                    : `${row.hops} ${row.hops === 1 ? 'hop' : 'hops'} · ${formatCurrency(row.exposureUsd)} · ${(row.exposureShare * 100).toFixed(2)}%`}
+                    : `${row.hops} ${row.hops === 1 ? 'hop' : 'hops'} · ${formatCurrency(row.exposureUsd)} · ${(row.exposureShare * 100).toFixed(2)}% · peak ${formatCurrency(row.maxEdgeUsd)}`}
                 </strong>
               </li>
             ))}

@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("chainwatch")
 
-app = FastAPI(title="ChainWatch Pro API", version="6.4.0")
+app = FastAPI(title="ChainWatch Pro API", version="6.5.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -238,7 +238,7 @@ class ContractScanResponse(BaseModel):
 def health() -> dict[str, str]:
     return {
         "status": "ok",
-        "version": "6.4.0",
+        "version": "6.5.0",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -410,6 +410,11 @@ def trace_address(root: str, depth: int = 2) -> dict[str, Any]:
     graph["exposure_usd"] = exposure_usd(graph)
     graph["trace_usd"] = trace_usd(graph)
     graph["exposure_share"] = exposure_share(graph)
+    peak = max_edge(graph)
+    graph["max_edge_usd"] = peak["amount_usd"]
+    graph["max_edge_share"] = peak["share"]
+    graph["max_edge_from"] = peak["from"]
+    graph["max_edge_to"] = peak["to"]
     return graph
 
 
@@ -476,16 +481,38 @@ def trace_usd(graph: dict[str, Any]) -> int:
     return sum(int(edge.get("amount_usd") or 0) for edge in graph.get("edges") or [])
 
 
+def _share(part: int, total: int) -> float:
+    """part / total to 4 decimals, half away from zero. Matches roundShare in JS."""
+
+    if total <= 0 or part <= 0:
+        return 0.0
+    scaled = (part * 10000 + total // 2) // total
+    return scaled / 10000
+
+
 def exposure_share(graph: dict[str, Any]) -> float:
     """Exposure dollars over traced volume, 4 decimals. Zero when the path is root-only."""
 
+    return _share(exposure_usd(graph), trace_usd(graph))
+
+
+def max_edge(graph: dict[str, Any]) -> dict[str, Any]:
+    """Largest edge. The first edge wins a tie. Zeros when the trace has no edges."""
+
     traced = trace_usd(graph)
-    exposure = exposure_usd(graph)
-    if traced <= 0 or exposure <= 0:
-        return 0.0
-    # Half away from zero. Matches Math.floor((n * 10000 + traced // 2) / traced) in JS.
-    scaled = (exposure * 10000 + traced // 2) // traced
-    return scaled / 10000
+    best: dict[str, Any] | None = None
+    for edge in graph.get("edges") or []:
+        amount = int(edge.get("amount_usd") or 0)
+        if best is None or amount > int(best["amount_usd"]):
+            best = {
+                "amount_usd": amount,
+                "from": str(edge.get("from") or ""),
+                "to": str(edge.get("to") or ""),
+            }
+    if best is None:
+        return {"amount_usd": 0, "share": 0.0, "from": "", "to": ""}
+    best["share"] = _share(int(best["amount_usd"]), traced)
+    return best
 
 
 @app.post("/v1/scan/batch")

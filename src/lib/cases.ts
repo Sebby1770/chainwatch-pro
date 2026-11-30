@@ -1,4 +1,4 @@
-import { exposureShare, exposureUsd, shortestExposurePath, traceUsd, type Exposure, type TraceEdge, type TraceGraph, type TraceNode } from './trace'
+import { exposureShare, exposureUsd, maxEdge, shortestExposurePath, traceUsd, type Exposure, type TraceEdge, type TraceGraph, type TraceNode } from './trace'
 
 export type CaseStatus = 'open' | 'review' | 'closed'
 
@@ -11,6 +11,10 @@ export interface CaseEvidence {
   exposureUsd?: number
   traceUsd?: number
   exposureShare?: number
+  maxEdgeUsd?: number
+  maxEdgeShare?: number
+  maxEdgeFrom?: string
+  maxEdgeTo?: string
 }
 
 export interface InvestigationCase {
@@ -27,6 +31,7 @@ export interface InvestigationCase {
 }
 
 export function evidenceFromGraph(graph: TraceGraph): CaseEvidence {
+  const peak = maxEdge(graph)
   return {
     depth: graph.depth,
     exposure: graph.exposure,
@@ -41,6 +46,10 @@ export function evidenceFromGraph(graph: TraceGraph): CaseEvidence {
     exposureUsd: exposureUsd(graph),
     traceUsd: traceUsd(graph),
     exposureShare: exposureShare(graph),
+    maxEdgeUsd: peak.amountUsd,
+    maxEdgeShare: peak.share,
+    maxEdgeFrom: peak.from,
+    maxEdgeTo: peak.to,
   }
 }
 

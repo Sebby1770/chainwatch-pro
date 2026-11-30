@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { SectionTitle } from '../components/SectionTitle'
 import { createCase, evidenceFromGraph } from '../lib/cases'
 import { chains } from '../lib/constants'
-import { compareTraces, exposureShare, exposureUsd, shortestExposurePath, traceAddress, type Exposure, type TraceComparison, type TraceGraph } from '../lib/trace'
+import { compareTraces, exposureShare, exposureUsd, maxEdge, shortestExposurePath, traceAddress, type Exposure, type TraceComparison, type TraceGraph } from '../lib/trace'
 import type { ChainId } from '../lib/types'
 import { formatCurrency } from '../lib/utils'
 
@@ -58,6 +58,7 @@ export function Investigate() {
   const exposurePath = graph ? shortestExposurePath(graph) : []
   const pathUsd = graph ? exposureUsd(graph) : 0
   const pathShare = graph ? exposureShare(graph) : 0
+  const peak = graph ? maxEdge(graph) : { amountUsd: 0, share: 0, from: '', to: '' }
   const columns = graph
     ? Array.from({ length: graph.depth + 1 }, (_, hop) => graph.nodes.filter((node) => node.hop === hop))
     : []
@@ -132,6 +133,11 @@ export function Investigate() {
               <h3 className="trace-edges-title">
                 Shortest exposure path · {exposurePath.length - 1} {exposurePath.length === 2 ? 'hop' : 'hops'} · {formatCurrency(pathUsd)} · {(pathShare * 100).toFixed(2)}% of traced volume
               </h3>
+              {peak.amountUsd > 0 ? (
+                <p className="trace-edges-title">
+                  Largest transfer · {formatCurrency(peak.amountUsd)} · {(peak.share * 100).toFixed(2)}% · {peak.from} → {peak.to}
+                </p>
+              ) : null}
               <ul className="trace-edges">
                 {exposurePath.map((node, index) => (
                   <li key={node.address}>

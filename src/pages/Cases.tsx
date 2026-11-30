@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { SectionTitle } from '../components/SectionTitle'
 import { caseToGraph, deleteCase, listCases, updateCase, type CaseStatus, type InvestigationCase } from '../lib/cases'
-import { compareTraces, exposureShare, exposureUsd, shortestExposurePath } from '../lib/trace'
+import { compareTraces, exposureShare, exposureUsd, maxEdge, shortestExposurePath } from '../lib/trace'
 import { formatCurrency, formatTimeAgo } from '../lib/utils'
 
 const statuses: CaseStatus[] = ['open', 'review', 'closed']
@@ -24,6 +24,17 @@ export function Cases() {
     (evidenceGraph ? shortestExposurePath(evidenceGraph).map((node) => node.address) : [])
   const pathUsd = selected?.evidence?.exposureUsd ?? (evidenceGraph ? exposureUsd(evidenceGraph) : 0)
   const pathShare = selected?.evidence?.exposureShare ?? (evidenceGraph ? exposureShare(evidenceGraph) : 0)
+  const storedPeak = selected?.evidence
+  const peak = storedPeak?.maxEdgeUsd != null
+    ? {
+        amountUsd: storedPeak.maxEdgeUsd,
+        share: storedPeak.maxEdgeShare ?? 0,
+        from: storedPeak.maxEdgeFrom ?? '',
+        to: storedPeak.maxEdgeTo ?? '',
+      }
+    : evidenceGraph
+      ? maxEdge(evidenceGraph)
+      : { amountUsd: 0, share: 0, from: '', to: '' }
   const selectedGraph = selected ? caseToGraph(selected) : null
   const compareTarget = cases.find((item) => item.id === compareId) ?? null
   const compareGraph = compareTarget ? caseToGraph(compareTarget) : null
@@ -134,6 +145,11 @@ export function Cases() {
                     <h3 className="trace-edges-title">
                       Exposure path · {formatCurrency(pathUsd)} · {(pathShare * 100).toFixed(2)}% of traced volume
                     </h3>
+                    {peak.amountUsd > 0 ? (
+                      <p className="trace-edges-title">
+                        Largest transfer · {formatCurrency(peak.amountUsd)} · {(peak.share * 100).toFixed(2)}% · {peak.from} → {peak.to}
+                      </p>
+                    ) : null}
                     {exposurePath.length > 0 ? (
                       <ul className="trace-edges">
                         {exposurePath.map((address, index) => {

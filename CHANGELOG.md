@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.5.0] - 2026-11-30
+
+### Added
+
+- `max_edge_usd` is the largest transfer in the trace, with `max_edge_share`, `max_edge_from`, and `max_edge_to`
+- The first edge wins when two transfers have the same amount
+- Investigate, cases, and the watchlist sweep show that peak
+- `POST /v1/trace` includes the max-edge fields
+
+### Changed
+
+- Bumped API and package version to 6.5.0
+
 ## [6.4.0] - 2026-11-30
 
 ### Added

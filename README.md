@@ -2,7 +2,7 @@
 
 ChainWatch Pro is a GitHub-ready Web3 SaaS starter for wallet risk scoring, vault intelligence, contract scanning, paid alerts, and subscription revenue planning.
 
-Version 6.4 reports what share of traced volume sits on the shortest exposure path, stores that share on the case, and shows it on Investigate and the watchlist sweep.
+Version 6.5 names the largest transfer in a trace, the share of volume it represents, and the two addresses on that edge.
 
 ## What it includes
 
@@ -20,7 +20,7 @@ Version 6.4 reports what share of traced volume sits on the shortest exposure pa
 - **API Playground** — interactive console for `/v1/scan`, `/v1/scan/batch`, `/v1/scan/contract`, `/v1/trace`, `/v1/trace/compare`, `/v1/sanctions/{address}`, `/v1/vaults`, `/v1/usage`, `/v1/alerts`, `/v1/webhooks/receive`
 - **Pricing** — Free, Pro, Enterprise tiers with revenue simulator
 - **Docs** — quick start, SDK overview, endpoint reference
-- **Backend** — FastAPI stub with deterministic mock risk scoring, contract scanning, batch scans, sanctions, counterparty trace (`POST /v1/trace` includes `exposure_path`, `exposure_usd`, `trace_usd`, and `exposure_share`; `POST /v1/trace/compare`; snake_case), and webhook receiver
+- **Backend** — FastAPI stub with deterministic mock risk scoring, contract scanning, batch scans, sanctions, counterparty trace (`POST /v1/trace` includes `exposure_path`, `exposure_usd`, `trace_usd`, `exposure_share`, and the max-edge fields; `POST /v1/trace/compare`; snake_case), and webhook receiver
 
 ## Tech stack
 
